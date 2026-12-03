@@ -55,9 +55,10 @@ GRANT ledgercore_definer TO ledgercore_migrator;
 ```
 
 `ledgercore_definer` can read every tenant's rows, so it is dangerous by design.
-It is contained by three constraints: it cannot log in, it owns only the two
-functions below and nothing else, and those functions return the minimum columns
-needed.
+It is contained by four constraints: it cannot log in, it owns only the two
+functions below and nothing else, it holds `SELECT` on only the two tables those
+functions read (`api_keys`, `transfers`), and those functions return the minimum
+columns needed.
 
 ### 2. Grants
 
@@ -121,12 +122,21 @@ never hand-copied.
 This is the subtle part. `FORCE ROW LEVEL SECURITY` subjects the **table owner**
 to the policies. A `SECURITY DEFINER` function runs with the privileges of its
 owner. If that owner is `ledgercore_migrator` (the table owner), the function is
-subject to RLS with no tenant set, and it sees **zero rows**. Authentication and
-the sweep would silently fail.
+subject to RLS with no tenant set, and it sees **zero rows**.
+
+The hold-expiry sweep reads `transfers`, which is under `FORCE`, so a
+migrator-owned sweep would run, find zero rows, expire zero holds, and report
+success. Authentication reads `api_keys`, which is on the RLS allowlist (no
+policy, not forced), so it would still work with a migrator owner — but it would
+break the same way the day `api_keys` is put under `FORCE`.
 
 The fix: own the definer functions with `ledgercore_definer`, which has
 `BYPASSRLS`. A `BYPASSRLS` role bypasses RLS even under `FORCE`, so the functions
 see the rows they need, while the app and worker do not.
+
+`BYPASSRLS` bypasses policies; it does not grant table privileges. The definer
+role therefore also needs `SELECT` on exactly the tables its functions read —
+`api_keys` and `transfers` — and nothing more.
 
 ```sql
 CREATE FUNCTION auth_lookup_api_key(p_prefix text)
@@ -138,11 +148,16 @@ ALTER FUNCTION auth_lookup_api_key(text) OWNER TO ledgercore_definer;
 REVOKE ALL ON api_keys FROM ledgercore_app;
 REVOKE ALL ON FUNCTION auth_lookup_api_key(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION auth_lookup_api_key(text) TO ledgercore_app;
+-- BYPASSRLS does not grant table privileges; grant only what the functions read.
+GRANT SELECT ON api_keys, transfers TO ledgercore_definer;
 ```
 
 - `SET search_path = pg_catalog, public` (not just `public`) and
   `REVOKE … FROM PUBLIC` are mandatory hardening for any `SECURITY DEFINER`
   function; otherwise a caller can shadow objects and escalate.
+- `BYPASSRLS` implies no table privilege: the definer role gets `SELECT` only on
+  the tables its functions read. A missing grant fails loudly (`42501`), which
+  the sweep regression test would catch.
 - `api_keys` is on the **RLS allowlist** (see §8): key lookup happens before a
   tenant exists, so a tenant policy is meaningless there. It is protected instead
   by the app role having **no table privileges** and only `EXECUTE` on this
@@ -230,6 +245,8 @@ Connect as `ledgercore_app` (not the owner) unless stated:
   matching row;
 - the sweep function, owned by `ledgercore_definer`, returns expired holds **under
   `FORCE` RLS** (the regression test for §5);
+- `ledgercore_definer` has `SELECT` on `api_keys` and `transfers` and is refused
+  (`42501`) on any other table;
 - a data migration backfill affects the expected row count under RLS;
 - catalog test: every table is forced or allowlisted with a reason.
 
