@@ -1,6 +1,5 @@
 # ---------------------------------------------------------------------------
-# Private working notes — our ledger. Never published. See docs/ for the
-# public archive (architecture, ADRs, API, operations).
+# Local scratch notes (not published). Public docs live in docs/.
 # ---------------------------------------------------------------------------
 docs-local/
 

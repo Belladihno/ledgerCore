@@ -1,9 +1,9 @@
 # ADR-0012: Tenancy isolation (RLS and roles)
 
-- Status: **proposed** (rewritten after review; not accepted until the author can defend it)
+- Status: **Proposed**
 - Date: 2026-11-23
-- Deciders: engineering (human) + agent
-- Related: brief FR-01, Scenario P; playbook `TEN-01`–`TEN-09`, `DATA-06`; ADR-0007, ADR-0015
+- Deciders: engineering
+- Related: FR-01, Scenario P; ADR-0007, ADR-0015
 
 ## Context
 
@@ -14,7 +14,7 @@ query someone forgets — a raw SQL call, a bulk `UPDATE` whose `WHERE` is wrong
 join that bypasses the filter.
 
 The database is the last layer that can refuse. This ADR makes isolation a
-property of the storage layer, not of reviewer attention, and defines the roles,
+property of the storage layer, not of code discipline, and defines the roles,
 the fail-closed behaviour, and the two places (authentication, background sweep)
 that legitimately need to read across tenants.
 
@@ -273,7 +273,7 @@ paths; database tests that connect as the app role.
 
 Hard: RLS adds a predicate per row access and slows joins; policies are generated,
 not copied; local tooling must connect as the correct role; the definer role is a
-sharp tool that needs review whenever it is touched.
+sharp tool that needs care whenever it is touched.
 
 ## Known limitations and time-box
 

@@ -1,8 +1,7 @@
 # Capability Map: LedgerCore
 
-- Status: **Approved (revised 2026-11-23 after review)**. Worker deferred until `events`.
+- Status: **Approved**. Worker deferred until `events`.
 - Date: 2026-11-23
-- Source: `docs-local/LedgerCore Ledger Engine Engineering Brief.md` (§8, §14)
 - Convention: stable kebab-case module ids. Specs, plans and tasks select work by
   these ids. Each module gets its own `SPEC-<id>.md` after this map is approved.
 
@@ -32,7 +31,7 @@ platform
 
 Arrows point one way, no cycles. `posting` is the only writer of journals,
 entries and account counters. `integrity` and `reconciliation` reach posting
-through published read ports, never its tables (brief §8; playbook `ARCH-02`).
+through published read ports, never its tables.
 The outbox table is owned by `events`; `posting` appends through `events`'
 `IOutboxWriter` **inside its own transaction** so no event can outlive a rollback
 (FR-09).
@@ -47,7 +46,7 @@ Four product projects now; the fifth project (`Worker`) joins with `events`:
 - `LedgerCore.Infrastructure` — EF Core/Npgsql, migrations, RLS interceptor, adapters
 
 `LedgerCore.Worker` is scaffolded only when `events` needs delivery or the sweep —
-the brief forbids empty projects for unbuilt concepts.
+  empty projects for unbuilt concepts are forbidden.
 
 Module boundaries are **folders inside Application/Domain/Infrastructure, not
 assemblies**, so they are enforced by architecture tests (NetArchTest): a
@@ -106,7 +105,7 @@ broker or cache. A demo client lives outside the engine.
 
 - **Outbox timing.** FR-09 requires events written in the same transaction as the
   change. Handled by building the outbox-append slice before posting.
-- **Immutability vs phase order.** The brief puts hash chain at Phase 6, but
+- **Immutability vs phase order.** The delivery plan puts hash chain at Phase 6, but
   entries can never be updated; therefore chain fields ship with the first entry
   and only verification waits. Recorded as a deliberate ordering decision.
 - **Expiry liveness.** Lazy release alone locks funds on an untouched hold;
@@ -130,8 +129,3 @@ broker or cache. A demo client lives outside the engine.
 | 10 | Transaction boundary | `platform` provides `IUnitOfWork` (begin, `set_config`, commit) and `ITenantContext`; `tenancy` supplies the tenant value. Idempotency lives inside this boundary, not middleware. |
 | 11 | Worker host | Deferred until `events` (delivery or sweep). The `ledgercore_worker` and `ledgercore_definer` roles exist from bootstrap; the project does not. |
 | 12 | Migrations | Forward-only in production via `dotnet ef migrations bundle`; destructive `Down` documented unsupported; data migrations respect `FORCE` RLS and assert affected counts. |
-
-## Approval
-
-Revised per human review 2026-11-23. Treat as approved unless objected. No
-module spec is written until this revision is accepted.

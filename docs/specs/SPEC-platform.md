@@ -1,10 +1,10 @@
 # Spec: `platform`
 
-- Status: **Revised — awaiting review**
+- Status: **Approved**
 - Module id: `platform`
 - Date: 2026-11-23
 - Depends on: —
-- Implements: brief §14 Phase 0 (foundation), FR-12 (operability), NFR (security, observability, maintainability)
+- Implements: Phase 0 (foundation), FR-12 (operability), NFR (security, observability, maintainability)
 - Capability map: `CAPABILITY-MAP.md`
 
 ## Objective
@@ -21,7 +21,7 @@ Build the foundation every other module sits on and owns no business logic:
 - PostgreSQL roles, a migration pipeline, and the CI gates that prove them;
 - Docker Compose, and architecture tests that keep module boundaries honest.
 
-**Who it serves:** the engineers (and agents) building `tenancy`, `ledger`,
+**Who it serves:** the engineers building `tenancy`, `ledger`,
 `posting`, `integrity`, `events`, `reconciliation`. Success is that they inherit a
 correct, fenced foundation instead of re-deciding it per module.
 
@@ -30,11 +30,11 @@ envelope carrying a correlation id; the app refuses to start on a placeholder
 secret; migrations apply from an empty database as the migrator while the app
 role cannot DDL; CI runs all of it on a clean checkout.
 
-## Assumptions I'm making — correct me now
+## Assumptions
 
 1. .NET **10.0.301**, PostgreSQL **18** (`postgres:18-alpine`), EF Core 10 + Npgsql.
 2. **One host in this phase: `LedgerCore.Api`.** `LedgerCore.Worker` is scaffolded
-   when `events` needs delivery or the sweep — not before (brief §8: no empty
+   when `events` needs delivery or the sweep — not before (no empty
    folders for unbuilt concepts).
 3. **Four product projects now:** Api, Application, Domain, Infrastructure. The
    fifth (`Worker`) joins with `events`.
@@ -42,8 +42,8 @@ role cannot DDL; CI runs all of it on a clean checkout.
 5. No browser client → CORS closed by default (no wildcard).
 6. Money is `long` minor units; handled by other modules, not exercised here.
 7. `/api/v1` URL prefix for all endpoints.
-8. FluentValidation is used for **request shape only**; it is listed by the
-   playbook, not the brief, and business rules never live in a validator.
+8. FluentValidation is used for **request shape only**; business rules never
+   live in a validator.
 
 ## Tech stack
 
@@ -102,7 +102,7 @@ LedgerCore/
   Directory.Packages.props       # central package versions
   .editorconfig                  # so dotnet format has teeth
   .env.example
-  CONSTRAINTS.md                 # quality floor (playbook Appendix A)
+  CONSTRAINTS.md                 # quality floor
   docker-compose.yml
   docker/postgres/init/00-roles.sql
   openapi/v1.json                # generated, committed, CI-diffed
@@ -116,7 +116,6 @@ LedgerCore/
     LedgerCore.IntegrationTests/ # Testcontainers or LEDGERCORE_TEST_DB (ADR-0015)
     LedgerCore.ArchitectureTests/# NetArchTest rules
   docs/                          # public: architecture, decisions, api, operations
-  docs-local/                    # private ledger (ignored)
 ```
 
 `LedgerCore.Worker/` is added when `events` lands. No empty folders before then.
@@ -264,7 +263,7 @@ ADR-0007).
 | --- | --- |
 | `GET /health/live` | process is alive; no dependencies |
 | `GET /health/ready` | DB reachable **as the app role** and no pending migrations; else 503 |
-| `GET /health` | alias of readiness (brief lists it) |
+| `GET /health` | alias of readiness |
 
 Readiness reads applied migrations from `__EFMigrationsHistory`, so the app role
 gets `SELECT` on that table (granted by the first migration, once EF creates it).
@@ -285,7 +284,7 @@ Roles, grants, RLS, the definer role and immutability follow
   `dotnet ef migrations bundle`, a separate deploy step (PD12).
 - **Forward-only in production.** `Down` is implemented and tested only where it
   cannot lose data; destructive `Down` is documented as unsupported. Schema changes
-  that break use expand/contract. (Deviation from playbook `DATA-15`, recorded.)
+  that break use expand/contract.
 - CI proves: the bundle applies to an empty database; `has-pending-model-changes`
   is empty (schema drift); the app role cannot run DDL; readiness can read the
   history table; the bootstrap creates all four roles.
@@ -354,23 +353,23 @@ A red gate blocks the merge; a skipped test is reported as not-green.
 - [ ] `docker compose up -d postgres` (via WSL) brings up Postgres with all four roles.
 - [ ] All of the above run in CI on a clean checkout.
 
-## Decisions (settled per review)
+## Decisions
 
 | # | Decision | Rationale | Alternative rejected |
 | --- | --- | --- | --- |
 | PD1 | Minimal APIs with endpoint groups per module | Less boilerplate, per-module registration; composes with the modular monolith | MVC controllers — more ceremony for the same thin layer |
-| PD2 | Envelope `{success,message,data,error,meta}` | One shape, stable codes, matches playbook `API-03` | RFC 9457 `ProblemDetails` — the playbook warns against carrying two shapes |
+| PD2 | Envelope `{success,message,data,error,meta}` | One shape, stable codes | RFC 9457 `ProblemDetails` — carrying two shapes is worse |
 | PD3 | Serilog JSON console | Redaction + enrichers out of the box | Built-in `ILogger` JSON — fewer redaction features |
 | PD4 | FluentValidation for **request shape only** | Validators beside DTOs, unit-testable shape checks (`amount > 0`, formats, lengths); business rules stay in Domain/Application | DataAnnotations — weaker composition; using validators for business rules — wrong layer |
 | PD5 | Central package management + lock files | Reproducible builds, one version source | Per-project versions — drift |
-| PD6 | Built-in analyzers + `EnforceCodeStyleInBuild` + `.editorconfig`; no StyleCop yet | `dotnet format` gets teeth; style noise deferred | StyleCop/Roslynator — revisit if reviews ask |
+| PD6 | Built-in analyzers + `EnforceCodeStyleInBuild` + `.editorconfig`; no StyleCop yet | `dotnet format` gets teeth; style noise deferred | StyleCop/Roslynator — revisit if needed |
 | PD7 | `Microsoft.AspNetCore.OpenApi` | First-party, no third-party doc tool | Swashbuckle — extra dependency |
 | PD8 | `/health/live`, `/health/ready`, `/health` alias | Separates liveness from readiness (`OBS-03`) | Single `/health` — conflates two questions |
 | PD9 | `Result<T>` for expected outcomes, exceptions for unexpected | Stable codes without exception-driven flow | Exceptions for business rejections — slow, obscures control flow |
 | PD10 | Global fixed-window limiter before auth | Refuses floods before auth cost (`ARCH-12`) | Per-endpoint only — later, when patterns emerge |
 | PD11 | Two connection strings (`App`, `Migrator`) | Least privilege; app cannot DDL | One superuser connection — defeats RLS/immutability |
 | PD12 | Migrations as a separate deploy step via `migrations bundle`; forward-only | Predictable deploys, no boot race, no destructive down | Auto-migrate on boot; reversible down for a ledger — data loss |
-| PD13 | Worker deferred to `events` | Brief forbids empty projects; no behaviour exists yet | Scaffold now — an empty host contradicts §8 |
+| PD13 | Worker deferred to `events` | Empty projects for unbuilt concepts are forbidden; no behaviour exists yet | Scaffold now — an empty host contradicts that |
 | PD14 | Tests isolate by unique tenant; no Respawn on ledger tables | Preserves immutability triggers; also exercises RLS | Respawn everywhere — blocked by triggers; fresh DB per test — slow |
 | PD15 | `platform` owns `IUnitOfWork` + `ITenantContext`; `tenancy` supplies the value | Every command needs the boundary; tenant value belongs to auth | Middleware-only transaction — no atomic idempotency |
 

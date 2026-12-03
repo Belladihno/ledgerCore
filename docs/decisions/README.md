@@ -21,4 +21,4 @@ immutable: a reversal is a new ADR that supersedes the old one.
 | [0014](ADR-0014-webhook-security.md) | Webhook security | Planned |
 | [0015](ADR-0015-test-database.md) | Test database strategy | Proposed |
 
-Template: engineering playbook Appendix F.
+Template: standard ADR format.

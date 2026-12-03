@@ -2,7 +2,7 @@
 
 - Status: proposed
 - Date: 2026-11-23
-- Related: brief FR-06; playbook `API-07`; ADR-0012 (RLS), ADR-0015 (tests)
+- Related: FR-06; ADR-0012 (RLS), ADR-0015 (tests)
 
 ## Context
 

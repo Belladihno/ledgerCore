@@ -2,12 +2,12 @@
 
 - Status: proposed
 - Date: 2026-11-23
-- Related: brief §13, §16; playbook `TEST-01`, `TEST-02`; ADR-0012 (RLS), ADR-0009 (immutability)
+- Related: ADR-0012 (RLS), ADR-0009 (immutability)
 
 ## Context
 
-The brief requires financial behaviour to be proven against a **real PostgreSQL**
-database; the in-memory provider is not evidence. Two facts force the design:
+Financial behaviour must be proven against a **real PostgreSQL** database; the
+in-memory provider is not evidence. Two facts force the design:
 
 1. Local development runs Docker inside **WSL2**, so a Windows-side `dotnet test`
    cannot reach the Docker API that Testcontainers needs.
@@ -68,7 +68,7 @@ tests rely on tenant isolation, not truncation.
 | Fresh database per test | Correct but slow; container/template creation dominates runtime. |
 | Template database per run | Faster than per-test, more moving parts than tenant isolation; revisit only if tenant isolation proves insufficient. |
 | Application-level cleanup | Defeats immutability by design; the cleanup itself would be blocked or would weaken the guarantee. |
-| In-memory provider | Not real PostgreSQL; explicitly rejected by the brief. |
+| In-memory provider | Not real PostgreSQL; explicitly rejected. |
 
 ## Consequences
 
